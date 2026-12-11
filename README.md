@@ -12,7 +12,7 @@ loss hit **every** target at once (the shared link) or only one destination.
 
 ![Report overview (simulated sample data)](docs/report-overview.png)
 
-The screenshot shows a [sample report](docs/sample-report.html) built from **simulated** data with two outages, an evening of link-wide loss and one target-only problem. Download the HTML file and open it to try the zoom and hover.
+**[Open the live sample report](https://tkempheks.github.io/mikrotik-linkmon/sample-report.html)**: it was built from **simulated** data with two outages, an evening of link-wide loss and one target-only problem. Hover the charts, drag to zoom, or click an incident.
 
 ## What it measures
 
