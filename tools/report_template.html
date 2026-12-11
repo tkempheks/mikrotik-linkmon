@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f6f6f4; --surface-1: #ffffff; --border: #e3e3e0; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666; --axis: #8a8a8a;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --band-critical: rgba(220,60,61,.13); --band-serious: rgba(241,138,89,.15); --band-warning: rgba(251,179,21,.16);
+  --select: rgba(37,125,224,.15);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --axis: #7a7a7a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --band-critical: rgba(220,60,61,.22); --band-serious: rgba(241,138,89,.2); --band-warning: rgba(251,179,21,.16);
+    --select: rgba(51,140,237,.22);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --axis: #7a7a7a;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  --band-critical: rgba(220,60,61,.22); --band-serious: rgba(241,138,89,.2); --band-warning: rgba(251,179,21,.16);
+  --select: rgba(51,140,237,.22);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; }
+.wrap { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub, .note { color: var(--text-secondary); font-size: 12.5px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-top: 16px; }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; position: sticky; top: 0; z-index: 5;
+  background: var(--page); padding: 8px 0; }
+.bar button { font: inherit; font-size: 13px; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.bar button[aria-pressed="true"] { border-color: var(--s1); box-shadow: inset 0 0 0 1px var(--s1); }
+.bar .range { color: var(--text-secondary); font-size: 12.5px; margin-left: 6px; }
+.bar .spacer { flex: 1; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .k { color: var(--text-secondary); font-size: 12.5px; }
+.tile .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .d { color: var(--text-secondary); font-size: 12px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+td.n, th.n { text-align: right; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: var(--grid); }
+.sev { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sev svg { flex: none; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 6px 0 4px; font-size: 12.5px; color: var(--text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.legend i.sq { height: 12px; width: 12px; border-radius: 3px; }
+.chart { position: relative; user-select: none; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; }
+.chart .lbl { fill: var(--text-primary); font-size: 12px; font-weight: 500; }
+.tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; min-width: 170px; font-variant-numeric: tabular-nums; }
+.tip .t { color: var(--text-secondary); margin-bottom: 4px; }
+.tip .row { display: flex; gap: 10px; justify-content: space-between; }
+.tip .row b { font-weight: 600; }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.empty { color: var(--text-secondary); padding: 20px 0; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+@media print { .bar { position: static; } .tip { display: none !important; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>__TITLE__</h1>
+  <div class="sub" id="period"></div>
+  <div class="sub">Generated __GENERATED__ by linkmon from: __SOURCES__. Times are the router's local clock.</div>
+
+  <div class="bar" role="toolbar" aria-label="Time range">
+    <button data-preset="all" aria-pressed="true">All</button>
+    <button data-preset="604800">7 days</button>
+    <button data-preset="86400">24 h</button>
+    <button data-preset="21600">6 h</button>
+    <button data-preset="3600">1 h</button>
+    <span class="range" id="range"></span>
+    <span class="spacer"></span>
+    <span class="note">Drag across a chart to zoom · click an incident to jump to it</span>
+    <button id="theme" title="Toggle light/dark">◐</button>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Incidents</h2>
+    <div class="note" id="incnote"></div>
+    <div id="incidents"></div>
+  </div>
+
+  <div class="card" id="c-loss">
+    <h2>Packet loss per ping cycle</h2>
+    <div class="note">Percent of pings lost in each cycle (~1 ping/s). Where several cycles share a column, the column shows the worst one.</div>
+    <div id="loss"></div>
+  </div>
+
+  <div class="card" id="c-rtt">
+    <h2>Average round-trip time (ms)</h2>
+    <div class="note">Mean RTT per cycle; hover for min / max / jitter. Gaps are cycles with no replies.</div>
+    <div class="legend" id="rtt-legend"></div>
+    <div id="rtt"></div>
+  </div>
+
+  <div class="card" id="c-tcp">
+    <h2>TCP connect time (ms)</h2>
+    <div class="note">Time to complete a TCP handshake. Failed attempts are marked ✕ along the bottom.</div>
+    <div class="legend" id="tcp-legend"></div>
+    <div id="tcp"></div>
+  </div>
+
+  <div class="card" id="c-svc">
+    <h2>Service checks</h2>
+    <div class="note">TCP and DNS checks. Red marks failed attempts; hover for counts.</div>
+    <div id="svc"></div>
+  </div>
+
+  <div class="card">
+    <h2>Per-target summary</h2>
+    <div class="note" id="sumnote"></div>
+    <div id="summary"></div>
+  </div>
+
+  <div class="card">
+    <h2>How to read this</h2>
+    <div class="note" style="font-size:13px">
+      <p>The router pings each target continuously at about one packet per second and records one summary line per cycle
+      (by default 55 pings per minute), plus TCP-handshake and DNS checks. An <b>incident</b> is a run of cycles where loss
+      reached the threshold or a check failed. Incidents that hit <b>every ping target at once</b> point at the shared path
+      (the access link or upstream), not at any one destination. Loss on a single target only usually means that target or
+      its route is at fault.</p>
+      <p>Severity: <b>Critical</b> = every ping target unreachable · <b>Serious</b> = loss on every target · <b>Warning</b> = loss on some targets, or a TCP/DNS check failed.</p>
+    </div>
+  </div>
+</div>
+<div class="tip" id="tip" role="status"></div>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(() => {
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const P = D.probes, ICMP = P.filter(p => p.kind === "icmp"), TCP = P.filter(p => p.kind === "tcp-conn"),
+      SVC = P.filter(p => p.kind !== "icmp");
+const ALL_T = P.flatMap(p => p.samples.map(s => s[0]));
+const T0 = Math.min(...ALL_T) - 60, T1 = Math.max(...ALL_T);
+let view = [T0, T1];
+const col = p => `var(--s${p.slot + 1})`;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const dt = t => new Date(t * 1000);
+const fDate = t => { const d = dt(t); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; };
+const fTime = t => { const d = dt(t); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+const fFull = t => `${fDate(t)} ${fTime(t)}:${pad(dt(t).getUTCSeconds())}`;
+const fDur = s => { s = Math.round(s); if (s < 60) return s + " s"; const m = Math.round(s / 60);
+  if (m < 60) return m + " min"; const h = Math.floor(m / 60); if (h < 48) return `${h} h ${m % 60} min`;
+  return `${Math.floor(h / 24)} d ${h % 24} h`; };
+const f1 = v => v == null ? "–" : (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1));
+const fPct = v => v == null ? "–" : (v === 0 ? "0%" : v < 0.01 ? "<0.01%" : v < 1 ? v.toFixed(2) + "%" : v.toFixed(1) + "%");
+
+// ---------- severity badge (icon + label; never colour alone) ----------
+const SEV = { critical: ["Critical", "M5 1 L9 9 H1 Z"], serious: ["Serious", "M5 1 L9 5 L5 9 L1 5 Z"], warning: ["Warning", "M1 1 H9 V9 H1 Z"] };
+const sevBadge = s => `<span class="sev"><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="${SEV[s][1]}" fill="var(--${s})"/></svg>${SEV[s][0]}</span>`;
+
+// ---------- header ----------
+$("period").textContent = `Data from ${fFull(T0)} to ${fFull(T1)} (${fDur(T1 - T0)}) · ${P.length} probes`;
+
+// ---------- time axis helpers ----------
+const STEPS = [60,300,900,1800,3600,10800,21600,43200,86400,172800,604800];
+function ticks(a, b, w) {
+  const want = Math.max(2, Math.floor(w / 110));
+  const step = STEPS.find(s => (b - a) / s <= want) || 604800;
+  const out = []; for (let t = Math.ceil(a / step) * step; t <= b; t += step) out.push(t);
+  return { out, step };
+}
+const tickLabel = (t, step) => step >= 86400 ? `${MON[dt(t).getUTCMonth()]} ${dt(t).getUTCDate()}`
+  : (t % 86400 === 0 ? `${MON[dt(t).getUTCMonth()]} ${dt(t).getUTCDate()}` : fTime(t));
+function niceMax(v) { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))); const m = v / e;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; }
+
+// Each sample summarises the cycle that ended at its timestamp, so it covers
+// [t - span, t]. Zoomed out, a column holds many samples (bucketed by end time);
+// zoomed in, a sample fills every column its cycle overlaps.
+for (const p of P) { const g = p.samples.slice(1).map((s, i) => s[0] - p.samples[i][0]).sort((a, b) => a - b);
+  p.span = g.length ? Math.max(1, g[g.length >> 1]) : 60; }
+function bucket(p, n, a, b, fn) {
+  const w = (b - a) / n, cols = new Array(n).fill(null).map(() => []), wide = w >= p.span;
+  for (const s of p.samples) {
+    const lo = wide ? s[0] : s[0] - p.span, hi = s[0];
+    if (hi < a || lo > b + 1) continue;
+    const i0 = Math.max(0, Math.floor((lo - a) / w)), i1 = Math.min(n - 1, Math.floor((hi - a) / w));
+    for (let i = i0; i <= i1; i++) cols[i].push(s);
+  }
+  return cols.map((c, i) => c.length ? fn(c, a + i * w, a + (i + 1) * w) : null);
+}
+
+const ML = 46, MR = 16; // shared plot margins so crosshairs line up across charts
+const charts = []; // {el, x(t), inv(px), plotW, hover(t, clientX, clientY)}
+
+function frame(el, h, yTicks, yFmt, extra) {
+  const W = el.clientWidth || 900, pw = W - ML - MR;
+  const [a, b] = view, x = t => ML + (t - a) / (b - a) * pw;
+  const { out, step } = ticks(a, b, pw);
+  let g = "";
+  for (const yt of yTicks) g += `<line x1="${ML}" x2="${W - MR}" y1="${yt[0]}" y2="${yt[0]}" stroke="var(--grid)"/>` +
+    `<text x="${ML - 6}" y="${yt[0] + 3.5}" text-anchor="end">${yFmt(yt[1])}</text>`;
+  for (const t of out) g += `<text x="${x(t)}" y="${h - 4}" text-anchor="middle">${tickLabel(t, step)}</text>`;
+  return { W, pw, x, grid: g, inv: px => a + (px - ML) / pw * (b - a) };
+}
+
+function bands(x, top, bottom) {
+  let s = "";
+  for (const inc of D.incidents) { if (inc.end < view[0] || inc.start > view[1]) continue;
+    const x0 = Math.max(ML, x(inc.start)), x1 = Math.min(x(view[1]), x(inc.end));
+    s += `<rect x="${x0}" y="${top}" width="${Math.max(2, x1 - x0)}" height="${bottom - top}" fill="var(--band-${inc.severity})"/>`; }
+  return s;
+}
+
+function mount(el, svg, h, f, hover) {
+  el.innerHTML = `<div class="chart" style="height:${h}px"><svg viewBox="0 0 ${f.W} ${h}" height="${h}" role="img">${svg}` +
+    `<line class="xh" y1="0" y2="${h - 16}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>` +
+    `<rect class="sel" y="0" height="${h - 16}" fill="var(--select)" visibility="hidden"/>` +
+    `<rect class="hit" x="${ML}" y="0" width="${f.pw}" height="${h - 16}" fill="transparent"/></svg></div>`;
+  charts.push({ el, f, h, hover });
+}
+
+// ---------- charts ----------
+function drawLoss() {
+  const el = $("loss");
+  if (!ICMP.length) { $("c-loss").style.display = "none"; return; }
+  const rowH = 74, gap = 30, h = ICMP.length * (rowH + gap) + 18;
+  const f = frame(el, h, [], v => v);
+  const n = Math.max(20, Math.floor(f.pw / 3)), cw = f.pw / n;
+  let s = f.grid, rows = [];
+  ICMP.forEach((p, i) => {
+    const top = i * (rowH + gap) + 26, base = top + rowH;
+    const y = v => base - v / 100 * rowH;
+    s += bands(f.x, top, base);
+    s += `<text class="lbl" x="${ML}" y="${top - 12}">${esc(p.name)}</text><text x="${ML + 10 + p.name.length * 7.5}" y="${top - 12}">${esc(p.host)}</text>`;
+    for (const v of [0, 50, 100]) s += `<line x1="${ML}" x2="${f.W - MR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>` +
+      `<text x="${ML - 6}" y="${y(v) + 3.5}" text-anchor="end">${v}%</text>`;
+    const cols = bucket(p, n, view[0], view[1], (c, a, b) => {
+      const sent = c.reduce((t, s) => t + s[7], 0), recv = c.reduce((t, s) => t + s[8], 0);
+      return { a, b, end: c[c.length - 1][0], worst: Math.max(...c.map(s => s[2] ?? 100)), mean: sent ? 100 * (sent - recv) / sent : 0, sent, lost: sent - recv, n: c.length,
+        down: c.some(s => !s[1]) };
+    });
+    cols.forEach((c, j) => { if (!c || c.worst <= 0) return;
+      const bh = Math.max(2, c.worst / 100 * rowH), x0 = ML + j * cw + (cw > 4 ? 1 : 0), bw = Math.max(1, cw - (cw > 4 ? 2 : 0));
+      s += `<path d="M${x0},${base} V${base - bh + Math.min(2, bh / 2)} q0,-${Math.min(2, bh / 2)} ${Math.min(2, bw / 2)},-${Math.min(2, bh / 2)} H${x0 + bw - Math.min(2, bw / 2)} q${Math.min(2, bw / 2)},0 ${Math.min(2, bw / 2)},${Math.min(2, bh / 2)} V${base} Z" fill="${col(p)}"/>`; });
+    s += `<line x1="${ML}" x2="${f.W - MR}" y1="${base}" y2="${base}" stroke="var(--axis)"/>`;
+    rows.push({ p, cols, top, base });
+  });
+  mount(el, s, h, f, (t, cx, cy, ly) => {
+    const r = rows.find(r => ly >= r.top - 24 && ly <= r.base + 6) || rows[0];
+    const j = Math.floor((t - view[0]) / (view[1] - view[0]) * n), c = r.cols[j];
+    if (!c) return `<div class="t">${fFull(t)}</div><div><span class="sw" style="background:${col(r.p)}"></span>${esc(r.p.name)}: no data</div>`;
+    return `<div class="t">${c.n > 1 ? fFull(c.a) + " – " + fTime(c.b) : "cycle ending " + fFull(c.end)}</div>` +
+      `<div class="row"><span><span class="sw" style="background:${col(r.p)}"></span>${esc(r.p.name)}</span><span>${esc(r.p.host)}</span></div>` +
+      `<div class="row"><span>${c.n > 1 ? "Worst cycle" : "Loss"}</span><b>${fPct(c.worst)}</b></div>` +
+      (c.n > 1 ? `<div class="row"><span>Overall</span><b>${fPct(c.mean)}</b></div><div class="row"><span>Cycles</span><b>${c.n}</b></div>` : "") +
+      `<div class="row"><span>Pings lost</span><b>${c.lost} / ${c.sent}</b></div>` + (c.down ? `<div>${sevBadge("critical")} probe marked down</div>` : "");
+  });
+}
+
+function lineChart(elId, cardId, legendId, probes, idx, unit, extraFn) {
+  const el = $(elId);
+  if (!probes.length) { $(cardId).style.display = "none"; return; }
+  $(legendId).innerHTML = probes.length > 1 ? probes.map(p => `<span><i style="background:${col(p)}"></i>${esc(p.name)} (${esc(p.host)})</span>`).join("") : "";
+  const h = 240, top = 10, base = h - 24;
+  const n = Math.max(20, Math.floor((el.clientWidth || 900) / 3));
+  const series = probes.map(p => ({ p, cols: bucket(p, n, view[0], view[1], (c, a, b) => {
+    const v = c.map(s => s[idx]).filter(x => x != null);
+    return { a, b, end: c[c.length - 1][0], n: c.length, mean: v.length ? v.reduce((x, y) => x + y, 0) / v.length : null,
+      lo: v.length ? Math.min(...c.map(s => s[idx === 3 ? 4 : idx]).filter(x => x != null)) : null,
+      hi: v.length ? Math.max(...c.map(s => s[idx === 3 ? 5 : idx]).filter(x => x != null)) : null,
+      jit: idx === 3 ? Math.max(0, ...c.map(s => s[6] ?? 0)) : null, fails: c.filter(s => !s[1]).length };
+  }) }));
+  const vmax = niceMax(Math.max(1, ...series.flatMap(s => s.cols.filter(Boolean).map(c => c.mean ?? 0))) * 1.08);
+  const y = v => base - v / vmax * (base - top);
+  const yt = [0, .2, .4, .6, .8, 1].map(k => [y(k * vmax), k * vmax]);
+  const f = frame(el, h, yt, v => +v.toFixed(2) + "");
+  const cw = f.pw / n;
+  let s = f.grid + bands(f.x, top, base);
+  for (const se of series) {
+    let d = "", pen = false;
+    se.cols.forEach((c, j) => { const xx = ML + (j + .5) * cw;
+      if (c && c.mean != null) { d += (pen ? "L" : "M") + xx.toFixed(1) + "," + y(c.mean).toFixed(1); pen = true; } else pen = false; });
+    s += `<path d="${d}" fill="none" stroke="${col(se.p)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  if (extraFn) s += extraFn(series, cw, base);
+  s += `<line x1="${ML}" x2="${f.W - MR}" y1="${base}" y2="${base}" stroke="var(--axis)"/>`;
+  mount(el, s, h, f, t => {
+    const j = Math.floor((t - view[0]) / (view[1] - view[0]) * n);
+    const c0 = series.map(se => se.cols[j]).find(Boolean);
+    let out = `<div class="t">${c0 ? (c0.n > 1 ? fFull(c0.a) + " – " + fTime(c0.b) : "cycle ending " + fFull(c0.end)) : fFull(t)}</div>`;
+    for (const se of series) { const c = se.cols[j];
+      out += `<div class="row"><span><span class="sw" style="background:${col(se.p)}"></span>${esc(se.p.name)}</span><b>${c && c.mean != null ? f1(c.mean) + " " + unit : (c ? "no reply" : "–")}</b></div>`;
+      if (c && c.mean != null && idx === 3) out += `<div class="row note"><span>min / max · jitter</span><span>${f1(c.lo)} / ${f1(c.hi)} · ${f1(c.jit)}</span></div>`;
+      if (c && c.fails) out += `<div class="row note"><span>failed attempts</span><span>${c.fails} of ${c.n}</span></div>`; }
+    return out;
+  });
+}
+
+function drawSvc() {
+  const el = $("svc");
+  if (!SVC.length) { $("c-svc").style.display = "none"; return; }
+  const rowH = 18, gap = 22, h = SVC.length * (rowH + gap) + 20;
+  const f = frame(el, h, [], v => v);
+  const n = Math.max(20, Math.floor(f.pw / 3)), cw = f.pw / n;
+  let s = f.grid, rows = [];
+  SVC.forEach((p, i) => {
+    const top = i * (rowH + gap) + 16;
+    s += `<text class="lbl" x="${ML}" y="${top - 6}">${esc(p.name)}</text><text x="${ML + 10 + p.name.length * 7.5}" y="${top - 6}">${esc(p.kind === "dns" ? "DNS " + p.host : "TCP " + p.host + ":" + (p.port || ""))}</text>`;
+    s += `<rect x="${ML}" y="${top + rowH / 2 - 1}" width="${f.pw}" height="2" fill="var(--grid)"/>`;
+    const cols = bucket(p, n, view[0], view[1], (c, a, b) => ({ a, b, n: c.length, fails: c.filter(x => !x[1]).length }));
+    // merge neighbouring failed columns into one block
+    for (let j = 0; j < n; j++) { if (!(cols[j] && cols[j].fails)) continue; let k = j; while (k + 1 < n && cols[k + 1] && cols[k + 1].fails) k++;
+      s += `<rect x="${ML + j * cw}" y="${top}" width="${Math.max(2, (k - j + 1) * cw - 1)}" height="${rowH}" rx="2" fill="var(--critical)"/>`; j = k; }
+    rows.push({ p, cols, top });
+  });
+  mount(el, s, h, f, (t, cx, cy, ly) => {
+    const r = rows.find(r => ly >= r.top - 14 && ly <= r.top + rowH + 6) || rows[0];
+    const c = r.cols[Math.floor((t - view[0]) / (view[1] - view[0]) * n)];
+    return `<div class="t">${c ? fFull(c.a) + " – " + fTime(c.b) : fFull(t)}</div><div class="row"><span>${esc(r.p.name)}</span><b>${c ? (c.fails ? `${c.fails} of ${c.n} failed` : `${c.n} ok`) : "no data"}</b></div>` +
+      (c && c.fails ? sevBadge("critical") + " check failed" : "");
+  });
+}
+
+// ---------- tiles, incidents, summary ----------
+function drawTables() {
+  const inView = s => s[0] >= view[0] && s[0] <= view[1];
+  let sent = 0, recv = 0;
+  for (const p of ICMP) for (const s of p.samples) if (inView(s)) { sent += s[7]; recv += s[8]; }
+  const incs = D.incidents.filter(i => i.end >= view[0] && i.start <= view[1]);
+  const down = incs.filter(i => i.severity === "critical");
+  const longest = down.reduce((m, i) => Math.max(m, i.end - i.start), 0);
+  const tile = (k, v, d) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  $("tiles").innerHTML =
+    tile("Packet loss (all ping targets)", fPct(sent ? 100 * (sent - recv) / sent : null), `${(sent - recv).toLocaleString()} of ${sent.toLocaleString()} pings lost`) +
+    tile("Incidents", incs.length, `${incs.filter(i => i.severity !== "warning").length} link-wide · threshold ${D.lossThreshold}% loss`) +
+    tile("Full outages", down.length, down.length ? `longest ${fDur(longest)}, total ${fDur(down.reduce((t, i) => t + i.end - i.start, 0))}` : "every target unreachable at once") +
+    tile("Period shown", fDur(view[1] - view[0]), `${fDate(view[0])} → ${fDate(view[1])}`);
+
+  $("incnote").textContent = incs.length ? `${incs.length} in the selected period, newest first. Durations are approximate to one cycle.` : "";
+  $("incidents").innerHTML = incs.length ? `<table><thead><tr><th>Severity</th><th>Start</th><th>End</th><th class="n">Duration</th><th>What happened</th><th>Peak loss per target</th></tr></thead><tbody>` +
+    incs.slice().reverse().slice(0, 500).map(i => `<tr class="click" data-a="${i.start}" data-b="${i.end}"><td>${sevBadge(i.severity)}</td><td>${fFull(i.start)}</td><td>${fFull(i.end)}</td>` +
+      `<td class="n">${fDur(i.end - i.start)}</td><td>${esc(i.what)}</td><td>${Object.entries(i.peak).map(([k, v]) => `${esc(k)} ${fPct(v)}`).join(" · ")}</td></tr>`).join("") +
+    `</tbody></table>` + (incs.length > 500 ? `<div class="note">Showing the newest 500.</div>` : "")
+    : `<div class="empty">No incidents in this period.</div>`;
+  document.querySelectorAll("#incidents tr.click").forEach(tr => tr.onclick = () => {
+    const a = +tr.dataset.a, b = +tr.dataset.b, padT = Math.max(600, (b - a) * 2);
+    setView(Math.max(T0, a - padT), Math.min(T1, b + padT)); window.scrollTo({ top: $("c-loss").offsetTop - 60, behavior: "smooth" }); });
+
+  const rows = P.map(p => {
+    const sm = p.samples.filter(inView);
+    if (p.kind === "icmp") {
+      const se = sm.reduce((t, s) => t + s[7], 0), rc = sm.reduce((t, s) => t + s[8], 0), av = sm.map(s => s[3]).filter(v => v != null).sort((a, b) => a - b);
+      return `<tr><td><span class="sw" style="background:${col(p)}"></span>${esc(p.name)}</td><td>ping ${esc(p.host)}</td><td class="n">${sm.length}</td>` +
+        `<td class="n">${fPct(se ? 100 * (se - rc) / se : null)}</td><td class="n">${(se - rc).toLocaleString()}</td><td class="n">${sm.filter(s => (s[2] || 0) >= D.lossThreshold).length}</td>` +
+        `<td class="n">${f1(av.length ? av.reduce((a, b) => a + b, 0) / av.length : null)}</td><td class="n">${f1(av[Math.floor(av.length * .95)] ?? null)}</td><td class="n">${f1(Math.max(...sm.map(s => s[5] ?? 0)) || null)}</td></tr>`;
+    }
+    const fails = sm.filter(s => !s[1]).length, ct = sm.map(s => s[2]).filter(v => typeof v === "number").sort((a, b) => a - b);
+    return `<tr><td><span class="sw" style="background:${col(p)}"></span>${esc(p.name)}</td><td>${p.kind === "dns" ? "DNS " + esc(p.host) : "TCP " + esc(p.host) + ":" + esc(p.port || "")}</td><td class="n">${sm.length}</td>` +
+      `<td class="n">${fPct(sm.length ? 100 * fails / sm.length : null)}</td><td class="n">${fails}</td><td class="n">${fails}</td>` +
+      `<td class="n">${ct.length ? f1(ct.reduce((a, b) => a + b, 0) / ct.length) : "–"}</td><td class="n">${ct.length ? f1(ct[Math.floor(ct.length * .95)]) : "–"}</td><td class="n">${ct.length ? f1(ct[ct.length - 1]) : "–"}</td></tr>`;
+  });
+  $("sumnote").textContent = "For the selected period. Ping rows count lost pings; TCP/DNS rows count failed attempts. RTT columns are ms (for TCP: handshake time).";
+  $("summary").innerHTML = `<table><thead><tr><th>Probe</th><th>Target</th><th class="n">Cycles</th><th class="n">Loss / fail %</th><th class="n">Lost / failed</th><th class="n">Bad cycles</th><th class="n">Avg ms</th><th class="n">p95 ms</th><th class="n">Max ms</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+
+// ---------- interaction: synced crosshair, tooltip, drag-zoom ----------
+const tip = $("tip");
+let drag = null;
+function showTip(html, cx, cy) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = cx + 14, y = cy + 14;
+  if (x + r.width > innerWidth - 8) x = cx - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = cy - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function crosshair(t) {
+  for (const c of charts) { const l = c.el.querySelector(".xh"); if (!l) continue;
+    if (t == null || t < view[0] || t > view[1]) { l.setAttribute("visibility", "hidden"); continue; }
+    const px = c.f.x(t); l.setAttribute("x1", px); l.setAttribute("x2", px); l.setAttribute("visibility", "visible"); }
+}
+function local(c, e) { const svg = c.el.querySelector("svg"), r = svg.getBoundingClientRect();
+  return { lx: (e.clientX - r.left) * (c.f.W / r.width), ly: (e.clientY - r.top) * (c.h / r.height) }; }
+function wire() {
+  for (const c of charts) {
+    const hit = c.el.querySelector(".hit"), sel = c.el.querySelector(".sel");
+    hit.addEventListener("pointermove", e => {
+      const { lx, ly } = local(c, e), t = c.f.inv(Math.max(ML, Math.min(ML + c.f.pw, lx)));
+      if (drag && drag.c === c) { const x0 = Math.min(drag.x, lx), x1 = Math.max(drag.x, lx);
+        sel.setAttribute("x", Math.max(ML, x0)); sel.setAttribute("width", Math.min(ML + c.f.pw, x1) - Math.max(ML, x0)); sel.setAttribute("visibility", "visible"); }
+      crosshair(t); showTip(c.hover(t, e.clientX, e.clientY, ly), e.clientX, e.clientY);
+    });
+    hit.addEventListener("pointerleave", () => { crosshair(null); tip.style.display = "none"; });
+    hit.addEventListener("pointerdown", e => { hit.setPointerCapture(e.pointerId); drag = { c, x: local(c, e).lx }; });
+    hit.addEventListener("pointerup", e => {
+      if (!drag) return; const lx = local(c, e).lx, d = drag; drag = null; sel.setAttribute("visibility", "hidden");
+      if (Math.abs(lx - d.x) < 6) return;
+      const a = c.f.inv(Math.max(ML, Math.min(d.x, lx))), b = c.f.inv(Math.min(ML + c.f.pw, Math.max(d.x, lx)));
+      if (b - a >= 120) setView(a, b);
+    });
+  }
+}
+
+function render() {
+  charts.length = 0;
+  drawLoss();
+  lineChart("rtt", "c-rtt", "rtt-legend", ICMP, 3, "ms");
+  lineChart("tcp", "c-tcp", "tcp-legend", TCP, 2, "ms", (series, cw, base) => {
+    // one ✕ per failed attempt, at the middle of its cycle; skip marks that would overlap
+    let s = "";
+    for (const se of series) { let last = -1e9;
+      for (const x0 of se.p.samples) { if (x0[1] || x0[0] < view[0] || x0[0] - se.p.span > view[1]) continue;
+        const x = ML + ((x0[0] - se.p.span / 2) - view[0]) / (view[1] - view[0]) * (cw * series[0].cols.length);
+        if (x - last < 10) continue; last = x;
+        s += `<path d="M${x - 4},${base - 12} l8,8 m0,-8 l-8,8" stroke="var(--critical)" stroke-width="2" stroke-linecap="round"/>`; } }
+    return s; });
+  drawSvc(); drawTables(); wire();
+  $("range").textContent = `${fFull(view[0])} → ${fFull(view[1])}`;
+}
+function setView(a, b, preset) {
+  view = [a, b];
+  document.querySelectorAll("[data-preset]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.preset === (preset || ""))));
+  render();
+}
+document.querySelectorAll("[data-preset]").forEach(btn => btn.onclick = () => {
+  const p = btn.dataset.preset; setView(p === "all" ? T0 : Math.max(T0, T1 - +p), T1, p); });
+$("theme").onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; };
+let rt, lastW = 0; new ResizeObserver(() => { const w = document.querySelector(".wrap").clientWidth; if (w === lastW) return; lastW = w;
+  clearTimeout(rt); rt = setTimeout(render, 80); }).observe(document.querySelector(".wrap"));
+lastW = document.querySelector(".wrap").clientWidth; render();
+})();
+</script>
+</body>
+</html>

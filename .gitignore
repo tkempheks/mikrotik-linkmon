@@ -1,0 +1,6 @@
+# collected router logs and generated reports
+linkmon.*.txt
+*-report.html
+report.html
+*.csv
+__pycache__/
