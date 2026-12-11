@@ -81,8 +81,12 @@ The log files are `linkmon.0.txt`, `linkmon.1.txt` and so on, under **Files**. D
 drag them out of Files) or:
 
 ```
-scp "admin@router:/linkmon.*.txt" .
+echo "get linkmon.*.txt" | sftp admin@router
 ```
+
+This fetches every file in one go and asks for the password once. Plain `scp` with a wildcard does **not** work,
+because RouterOS's SCP server doesn't expand `*`. Use scp only for a single named file, for example
+`scp -O admin@router:/linkmon.0.txt .`
 
 Then:
 
