@@ -4,3 +4,4 @@ linkmon.*.txt
 report.html
 *.csv
 __pycache__/
+!docs/sample-report.html
